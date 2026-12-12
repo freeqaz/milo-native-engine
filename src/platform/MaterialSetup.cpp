@@ -449,6 +449,26 @@ MaterialParams BuildMaterialParams(RndMat* rawMat, bool isTextMesh, const UiDraw
         diffuseTexView = gWgpuRnd->WhiteTexView();
     }
 
+    // Sustain-tail fret colour from the game hook (DrawMaterialPolicy
+    // tailForceColor / tailColor, RB3's B11). RB3's tail_<fret> materials share
+    // one gem_tails atlas with a white base colour and pick the fret's strip by a
+    // TexXfm U offset; with the generic rows some frets (orange) land on the
+    // atlas's white strip and the tail draws as an opaque white bar. The RB3
+    // binder (RB3MaterialBinder.cpp) applies this policy; this path did not, so
+    // every game on this backend (rb3 desktop and web since rb3 24a21baf5) drew
+    // white orange tails. Only a hook that names a tail colour changes anything.
+    if (GameRenderHook* hook = GetGameRenderHook()) {
+        const DrawMaterialPolicy pol =
+            hook->QueryDrawMaterialPolicy(nullptr, rawMat, false, nullptr, nullptr);
+        if (pol.tailForceColor) {
+            matUni.color[0] = pol.tailColor[0];
+            matUni.color[1] = pol.tailColor[1];
+            matUni.color[2] = pol.tailColor[2];
+            matUni.useTexture = 0.0f;
+            diffuseTexView = gWgpuRnd->WhiteTexView();
+        }
+    }
+
     // --- Normal map and additional material properties ---
     matUni.deNormal = mat->GetDeNormal();
     matUni.hasNormalMap = mat->NormalMap() ? 1.0f : 0.0f;
